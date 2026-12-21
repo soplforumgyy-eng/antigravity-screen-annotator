@@ -1,26 +1,99 @@
-# Antigravity Screen Annotator（屏幕批注小浮窗助手）
+<div align="center">
 
-一款为 **Antigravity** 打造的跨平台轻量桌面小浮窗插件，同时支持 **macOS（Intel x86_64 & Apple Silicon）** 与 **Windows 10 / 11**。
+# Antigravity Screen Annotator
 
-不用切窗口、不用手动复制粘贴、不用配置云端语音 API Key：在任意网页或软件上**框选截图**或**直接落笔画箭头/红框**，完成后**自动开麦录音**，说完自然停顿 1.5 秒，由纯本地离线 **SenseVoice-Small (int8)** 不到 1 秒转成中文并直发 Antigravity，回复以精美 Markdown 气泡直接弹回桌面小浮窗，并自动归入左侧栏统一分组（`screen-annotator-hud`）。
+### 指着屏幕说话，让 AI 当场看见并回答
+
+**专为 Antigravity 打造的跨平台桌面小浮窗插件 · 截图 / 屏幕直接画箭头 + 本地极速离线语音提问**
+
+[![Platform](https://img.shields.io/badge/Platform-macOS%20(Intel%20%26%20Apple%20Silicon)%20%7C%20Windows%2010%2F11-2563eb?style=flat-square)](#平台支持架构)
+[![ASR](https://img.shields.io/badge/Offline%20ASR-SenseVoice--Small%20(%3C1s)-10b981?style=flat-square)](#为什么好用)
+[![CI](https://github.com/soplforumgyy-eng/antigravity-screen-annotator/actions/workflows/ci.yml/badge.svg)](https://github.com/soplforumgyy-eng/antigravity-screen-annotator/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-6b7280?style=flat-square)](LICENSE)
+
+</div>
 
 ---
 
-## 核心特性
+## 这是什么？
 
-- **极简常驻小浮窗（两态切换）**
-  - **收起胶囊态（`210 × 44 px`）**：深色高对比圆角胶囊，置顶悬浮在屏幕右上角，支持跨应用、跨全屏拖拽，完全不遮挡主页面。
-  - **展开窄侧栏态（`272 × 486 px`）**：完整支持多轮连续追问、缩略图预览与删减、代码/表格横向滚动 Markdown 渲染，一键 `← 返回` 缩回小胶囊。
-- **全屏透明画板（所见即所得）**
-  - 点击画笔图标，直接在当前网页或软件上画 **箭头（`A`）**、**画笔（`P`）**、**矩形框（`R`）**、**圆形（`O`）**、**编号圆标（`M`）**（`⌘Z / Ctrl+Z` 撤销，`Enter` 完成，`Esc` 取消）。
-  - 点击 **「✓ 完成并提问」** 后，自动按标注包围盒智能向外扩充上下文边距，高清截取带标注的画面。
-- **截后自动录音 + 说完自动发送**
-  - 截完图或画完箭头后立即秒开物理麦克风录音（自动避开虚拟声卡 / 内录设备）。
-  - 实时语音活动检测（VAD）：说完自然停顿约 `1.45s` 自动停录、离线转写并发送；取消自动录音时同步清理刚截下的图片。
-- **纯本地极速离线语音转写（SenseVoice-Small int8）**
-  - 基于 `sherpa-onnx`，纯 CPU 运行、无需 GPU、无需 API Key、不传音频上云；Intel Mac / 普通 Windows 笔记本单句转写均不到 1 秒，支持中英混说、自动标点与偏轻人声自动增益。
-- **Antigravity 直连与侧栏统一归集**
-  - 通过 Antigravity 本地 `ConversationService` 直连，回答直接弹入桌面小浮窗，同时自动将历史会话整理进左侧栏 `screen-annotator-hud` 分组，保持主侧栏清爽不凌乱。
+平时用 AI 看网页、改界面、查报错，总要来回切换窗口：`截图 → 保存/复制 → 切回 AI 聊天框 → 粘贴 → 打一大段字解释“我说的是右上角那个按钮”`。
+
+**Antigravity Screen Annotator** 把整套流程压缩成了一个动作——在桌面右上角常驻一颗极简小浮窗胶囊：
+
+```text
+  ① 框选截图 / 直接在屏幕上画箭头、红框
+          ↓
+  ② 松手瞬间自动开麦，直接张嘴说需求（纯本地转文字 < 1 秒）
+          ↓
+  ③ 说完停顿 1.5 秒自动发送，不用点任何按钮
+          ↓
+  ④ Antigravity 看完图，直接把 Markdown 回复弹回桌面小浮窗
+```
+
+**全程不切出当前网页、不手动粘贴、不配任何云端语音 API Key、不花一分钱语音接口费。**
+
+---
+
+## 适合用来做什么？
+
+- **看文档 / 外文网页 / 论文**：框选一段看不懂的图表或外文，直接张嘴问「帮我通俗解释一下这个图」。
+- **改网页 / 审设计稿 / 提需求**：点画笔直接在页面上画箭头和编号 ① ②，口述「把箭头指的这里改窄一点、颜色深一点」。
+- **查代码 / 看报错**：圈出终端或网页里的报错，直接问「这个报错是什么原因，怎么修」。
+- **跨应用随时追问**：小浮窗可随时展开为窄侧栏，支持多轮连续追问，历史会话自动收纳在 Antigravity 左侧栏的统一分组里，不把主侧栏弄乱。
+
+---
+
+## 为什么好用？
+
+- **原生级轻巧小浮窗**：平时只是一颗 `210 × 44 px` 的深色圆角迷你胶囊，挂在屏幕角落完全不挡视线；点击即展开为窄侧栏多轮对话窗，支持代码与表格舒适阅读。
+- **屏幕直接落笔标注**：点击画笔即铺开全屏画板，支持 **箭头 (`A`) / 画笔 (`P`) / 矩形 (`R`) / 圆形 (`O`) / 编号 (`M`)**，画完按 `Enter` 自动按标注区域向外智能扩充上下文高清截屏。
+- **纯本地极速离线语音**：内置 `sherpa-onnx` + **SenseVoice-Small (int8)**，纯 CPU 运行，普通 Intel Mac 和 Windows 笔记本也能不到 1 秒出字，支持中英混说、自动加标点、小声说话自动增益，录音绝不上传云端。
+- **macOS & Windows 全支持**：
+  - **macOS（Intel & Apple Silicon）**：原生 Swift 磨砂悬浮窗 + 全屏透明覆盖画板。
+  - **Windows 10 / 11**：原生 Edge WebView2 轻量悬浮窗 + 高 DPI 全屏画板 & 框选截屏 + 纯 Python 录音（**无需安装 ffmpeg、无需装 Git**）。
+
+---
+
+## 1 分钟快速安装
+
+> [!TIP]
+> **最省事的方法：直接交给你的 Antigravity 帮你装！**
+> 把本仓库链接发给你的 Antigravity，说一句：
+> **「帮我按这个仓库的 README 安装并配置 `screen-annotator` 插件，装好后打开桌面小浮窗。」**
+
+如果想自己手动一行命令安装：
+
+### Windows 10 / 11（PowerShell 一行搞定）
+
+前提：电脑已安装 [Python 3.10~3.12](https://www.python.org/downloads/)（安装时勾选 *Add Python to PATH*）。
+
+```powershell
+irm https://raw.githubusercontent.com/soplforumgyy-eng/antigravity-screen-annotator/main/scripts/install.ps1 | iex
+```
+
+### macOS（Intel / Apple Silicon 一行搞定）
+
+前提：已安装 Python 3.9+ 与 Xcode 命令行工具（`xcode-select --install`）；建议安装 `ffmpeg`（`brew install ffmpeg`，未装会自动回退 `sounddevice`）。
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/soplforumgyy-eng/antigravity-screen-annotator/main/scripts/install.sh | bash
+```
+
+> 安装脚本会自动把插件装入 Antigravity 插件目录、创建独立 Python 虚拟环境（不污染系统环境），并优先从国内镜像下载约 228MB 的离线 SenseVoice 模型。
+
+---
+
+## 开始使用
+
+1. 安装完成后打开 Antigravity（首次安装建议重启一次 Antigravity 刷新插件列表）。
+2. 在 Antigravity 对话中说：**「打开屏幕批注」** 或 **「启动悬浮窗」**。
+3. 桌面右上角出现迷你悬浮胶囊后：
+   - **点截图图标**：框选屏幕区域 → 胶囊立刻亮起红底 `1图·请说话…` → 直接开口提问 → 说完停顿 1.5 秒自动发送并弹出回复。
+   - **点画笔图标**：直接在当前页面画箭头 / 红框 / 编号 → 点 **「✓ 完成并提问」**（或按 `Enter`）→ 立刻自动录音提问。
+   - **点麦克风图标**：不截图直接语音向 Antigravity 提问。
+   - **点气泡图标**：展开窄侧栏查看多轮对话、复制 Markdown 回复或切换 **「截后录 / 自动发」** 开关。
+   - **点 `···`**（或顶部菜单栏 `✦` / Windows 右下角托盘）：支持全屏截图、开启新对话、打开完整网页工作台（`http://127.0.0.1:18765`）或隐藏悬浮窗。
 
 ---
 
@@ -28,56 +101,8 @@
 
 | 平台 | 桌面悬浮窗与全屏画板 | 录音引擎 | 离线语音识别 |
 | :--- | :--- | :--- | :--- |
-| **macOS（Intel & Apple Silicon）** | 原生 Swift（AppKit + `NSVisualEffectView` 圆角磨砂 + WKWebView + 全屏透明覆盖画板） | `ffmpeg`（AVFoundation）或 `sounddevice` 自动回退 | `sherpa-onnx` SenseVoice-Small (int8) |
-| **Windows 10 / 11** | 轻量原生壳（系统自带 Edge WebView2 `pywebview` + Win10/11 真圆角 + 高 DPI 适配 + 独立进程全屏画板 & 区域框选 + 系统托盘） | 纯 Python `sounddevice`（**无需安装 ffmpeg**） | `sherpa-onnx` SenseVoice-Small (int8) |
-
----
-
-## 快速安装（3 种方式任选其一）
-
-### 方式一：让你的 Antigravity 全自动帮你装（最省事）
-
-直接把本仓库链接发给你的 Antigravity，说一句：
-
-> 「请帮我按这个仓库的 README 安装并配置 `screen-annotator` 插件，装好后启动桌面小浮窗。」
-
-### 方式二：Windows 10 / 11 一行 PowerShell 安装
-
-前提：已安装 [Python 3.10~3.12](https://www.python.org/downloads/)（安装时勾选 *Add Python to PATH*），**无需安装 Git、无需安装 ffmpeg、无需编译工具**。
-
-打开 PowerShell 执行：
-
-```powershell
-irm https://raw.githubusercontent.com/soplforumgyy-eng/antigravity-screen-annotator/main/scripts/install.ps1 | iex
-```
-
-脚本会自动完成：
-1. 下载插件到 `%USERPROFILE%\.gemini\config\plugins\screen-annotator`
-2. 创建隔离虚拟环境 `%USERPROFILE%\.gemini\screen-annotator\.venv` 并安装全部依赖
-3. 自动拉取 228MB 的离线 SenseVoice-Small 模型（优先国内加速镜像，失败自动回退官方源）
-
-### 方式三：macOS（Intel / Apple Silicon）一行终端安装
-
-前提：已安装 Python 3.9+ 与 Xcode Command Line Tools（`xcode-select --install`）；建议安装 `ffmpeg`（`brew install ffmpeg`，未装时会自动回退 `sounddevice`）。
-
-打开终端执行：
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/soplforumgyy-eng/antigravity-screen-annotator/main/scripts/install.sh | bash
-```
-
----
-
-## 开始使用
-
-1. 安装完成后，打开 Antigravity（若首次安装时未自动刷新插件列表，重启一次 Antigravity 即可）。
-2. 在 Antigravity 对话中说：**「打开屏幕批注」** 或 **「启动悬浮窗」**。
-3. 桌面右上角会弹出极简小胶囊：
-   - 点 **截图图标**：框选任意应用或网页区域 -> 立即自动亮红条「请说话…」-> 直接说出你的问题 -> 停顿 1.5 秒自动发给 Antigravity 并在小浮窗弹出回复！
-   - 点 **画笔图标**：直接在当前屏幕上画箭头 / 画笔 / 红框 / 圆 / 编号 -> 点 **「✓ 完成并提问」**（或按 `Enter`）-> 立即自动开麦录音提问！
-   - 点 **麦克风图标**：不截图直接语音提问。
-   - 点 **对话气泡图标**：展开窄侧栏查看多轮对话、复制回复或开启新对话；底栏可随时勾选/取消 **「截后录」** 与 **「自动发」**。
-   - 点 **`···`** 或顶部菜单栏/右下角托盘图标：支持全屏截图、打开完整网页工作台（`http://127.0.0.1:18765`）或隐藏/显示小浮窗。
+| **macOS（Intel & Apple Silicon）** | 原生 Swift（AppKit + `NSVisualEffectView` 圆角磨砂 + WKWebView + 全屏透明画板） | `ffmpeg`（AVFoundation）或 `sounddevice` | `sherpa-onnx` SenseVoice-Small (int8) |
+| **Windows 10 / 11** | 系统内置 Edge WebView2 (`pywebview`) + Win10/11 原生圆角 + 高 DPI 全屏画板与区域框选 + 系统托盘 | 纯 Python `sounddevice`（免 ffmpeg） | `sherpa-onnx` SenseVoice-Small (int8) |
 
 ---
 
@@ -86,11 +111,11 @@ curl -fsSL https://raw.githubusercontent.com/soplforumgyy-eng/antigravity-screen
 ```text
 antigravity-screen-annotator/
 ├── plugin.json                        # Antigravity 插件元数据清单
-├── README.md                          # 使用与安装文档
+├── README.md                          # 项目介绍与安装指南
 ├── LICENSE                            # MIT 开源协议
 ├── requirements.txt                   # 跨平台核心依赖 (sherpa-onnx, numpy)
 ├── requirements-windows.txt           # Windows 悬浮窗与免 ffmpeg 录音依赖
-├── assets/logo.svg                    # 插件矢量图标
+├── assets/logo.svg                    # 插件图标
 ├── skills/screen-annotator/SKILL.md   # Antigravity 跨平台技能路由说明
 ├── app/
 │   ├── server.py                      # 跨平台本地服务（VAD 录音、SenseVoice 推理、Antigravity 直连）
@@ -101,30 +126,27 @@ antigravity-screen-annotator/
 │   │   ├── macos_transcribe.swift     # macOS 原生语音备选组件
 │   │   └── Info.plist
 │   └── windows/
-│       └── floating_hud_win.py        # Windows 原生级悬浮窗、全屏透明画板、区域框选与托盘
+│       └── floating_hud_win.py        # Windows 原生级悬浮窗、全屏画板、区域框选与托盘
 ├── scripts/
 │   ├── install.sh                     # macOS 一键安装脚本
 │   ├── install.ps1                    # Windows PowerShell 一键安装脚本
-│   └── download_model.py              # 跨平台离线语音模型自动下载器
+│   └── download_model.py              # 跨平台离线语音模型自动下载器（支持国内镜像）
 └── .github/workflows/ci.yml           # macOS + Windows 双平台自动校验工作流
 ```
 
 ---
 
-## 权限与常见问题
+## 常见问题
 
-- **macOS 首次使用提示无法截屏或没声音**
-  请在 **系统设置 → 隐私与安全性** 中，为启动服务的宿主应用（Antigravity / 终端）开启 **屏幕录制** 与 **麦克风** 权限。
-- **Windows 端开启了代理软件（Clash / v2ray 等）会影响连接吗？**
-  不会。悬浮窗上传截图与后端连接 Antigravity 本地接口均已强制绕过系统代理直连 `127.0.0.1`。
-- **想在不依赖 Antigravity 时单独试用小浮窗？**
-  - macOS：`~/.gemini/screen-annotator/.venv/bin/python ~/.gemini/config/plugins/screen-annotator/app/server.py`
-  - Windows：`& "$env:USERPROFILE\.gemini\screen-annotator\.venv\Scripts\python.exe" "$env:USERPROFILE\.gemini\config\plugins\screen-annotator\app\server.py"`
-  （独立运行时同样支持截图、画板和离线语音转写，提问时会自动复制需求提示词到剪贴板。）
+- **macOS 提示无法截屏或录不到声音？**
+  请在 **系统设置 → 隐私与安全性** 中，为启动服务的宿主应用（Antigravity / 终端）打开 **屏幕录制** 和 **麦克风** 权限。
+- **开了代理软件（Clash / v2ray 等）会影响连接吗？**
+  不会。悬浮窗上传截图与后端调用 Antigravity 本地接口均强制绕过系统代理直连 `127.0.0.1`。
+- **数据隐私安全吗？**
+  所有截图、录音临时文件、多轮历史与离线语音模型全部存储在你本机的 `~/.gemini/screen-annotator/`（Windows 为 `%USERPROFILE%\.gemini\screen-annotator\`），不经过任何第三方语音或图床服务器。
 
 ---
 
-## 隐私与安全
+## License
 
-- 所有截图、录音临时文件、历史记录与离线语音模型均保存在用户本机 `~/.gemini/screen-annotator/`（Windows 为 `%USERPROFILE%\.gemini\screen-annotator\`），不会上传到任何第三方服务器。
-- 本项目采用 [MIT License](LICENSE) 开源。
+[MIT License](LICENSE)
