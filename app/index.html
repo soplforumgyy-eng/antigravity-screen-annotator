@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>屏幕批注助手 · Screen Annotator</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #161a23;
+      --panel-2: #1d2230;
+      --border: #2a3142;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      overflow: hidden;
+    }
+    button, input, textarea, select {
+      font-family: inherit;
+      color: inherit;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    /* 顶部工具栏 */
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      margin-right: 6px;
+      white-space: nowrap;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #3b82f6, #10b981);
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #262d3f; border-color: #3b455e; }
+    .btn.active {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn.primary:hover { background: var(--accent-hover); }
+    .btn.success {
+      background: var(--success);
+      border-color: var(--success);
+      color: #052e16;
+      font-weight: 600;
+    }
+    .btn.recording {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: var(--danger);
+      color: #fca5a5;
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+    .colors {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+    .swatch.active {
+      border-color: #fff;
+      transform: scale(1.12);
+    }
+    .size-select {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .spacer { flex: 1; }
+
+    /* 主体区域 */
+    .main {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+    .canvas-stage {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 1px 1px, #232836 1px, transparent 0) 0 0 / 20px 20px,
+        var(--bg);
+      overflow: auto;
+      padding: 20px;
+    }
+    .canvas-stage.dragover {
+      outline: 2px dashed var(--accent);
+      outline-offset: -12px;
+    }
+    #annotatorCanvas {
+      display: none;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 8px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      cursor: crosshair;
+      background: #000;
+    }
+    .empty-state {
+      max-width: 480px;
+      text-align: center;
+      padding: 36px 28px;
+      border-radius: 16px;
+      background: rgba(22, 26, 35, 0.92);
+      border: 1px dashed var(--border);
+    }
+    .empty-state h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .empty-state p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .empty-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      font-size: 11px;
+      border-radius: 5px;
+      background: #232938;
+      border: 1px solid #353e54;
+      color: #d1d5db;
+    }
+
+    /* 右侧标记面板 */
+    .sidebar {
+      width: 340px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .sidebar-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .sidebar-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.3);
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .card textarea {
+      width: 100%;
+      min-height: 62px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #12151e;
+      padding: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text);
+    }
+    .card textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .sidebar-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* 状态栏 / Toast / Modal */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1f2937;
+      border: 1px solid #374151;
+      color: #f9fafb;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      display: none;
+      z-index: 100;
+      max-width: 80vw;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal h3 { margin: 0; font-size: 15px; }
+    .modal p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
+    .field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+    .field input, .field select, .field textarea {
+      background: #11141d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>屏幕批注助手</span>
+      </div>
+
+      <button class="btn primary" id="btnCaptureRegion" title="快速截屏">✂️ 区域截图</button>
+      <button class="btn" id="btnCaptureFull">🖥️ 全屏</button>
+      <button class="btn" id="btnOpenHud" title="在所有窗口之上显示全局悬浮窗，方便跨网站/跨应用截图">📌 悬浮窗</button>
+      <select class="size-select" id="inboxHistorySelect" style="display:none; max-width:150px;" title="切换本次用悬浮窗截过的历史截图"></select>
+      <label class="btn" style="cursor:pointer;">
+        📂 导入图片
+        <input type="file" id="fileInput" accept="image/*" hidden />
+      </label>
+
+      <div class="divider"></div>
+
+      <button class="btn" data-tool="rect" title="矩形框 (R)">▭ 矩形</button>
+      <button class="btn" data-tool="circle" title="圆形/椭圆 (O)">◯ 圆形</button>
+      <button class="btn active" data-tool="arrow" title="箭头 (A)">↗ 箭头</button>
+      <button class="btn" data-tool="pen" title="自由画笔 (P)">✎ 画笔</button>
+      <button class="btn" data-tool="marker" title="编号标记 (M)">① 标记</button>
+      <button class="btn" data-tool="text" title="文字 (T)">T 文字</button>
+
+      <div class="divider"></div>
+
+      <div class="colors" id="colorPalette">
+        <button class="swatch active" data-color="#ef4444" style="background:#ef4444" title="红色"></button>
+        <button class="swatch" data-color="#f97316" style="background:#f97316" title="橙色"></button>
+        <button class="swatch" data-color="#eab308" style="background:#eab308" title="黄色"></button>
+        <button class="swatch" data-color="#10b981" style="background:#10b981" title="绿色"></button>
+        <button class="swatch" data-color="#3b82f6" style="background:#3b82f6" title="蓝色"></button>
+        <button class="swatch" data-color="#a855f7" style="background:#a855f7" title="紫色"></button>
+      </div>
+
+      <select class="size-select" id="strokeSize" title="线条粗细">
+        <option value="2">细</option>
+        <option value="4" selected>中</option>
+        <option value="7">粗</option>
+      </select>
+
+      <button class="btn" id="btnUndo" title="撤销 (Cmd+Z)">↩ 撤销</button>
+      <button class="btn" id="btnClear" title="清空批注">🗑 清空</button>
+
+      <div class="spacer"></div>
+
+      <button class="btn" id="btnVoiceSettings" title="语音转写引擎设置">⚙️ 语音设置</button>
+      <button class="btn primary" id="btnApplyToHud" title="把画好箭头/红框的图直接回传给 Antigravity 小浮窗">✨ 回传小浮窗</button>
+      <button class="btn success" id="btnSave">💾 保存需求包</button>
+    </header>
+
+    <div class="main">
+      <div class="canvas-stage" id="canvasStage">
+        <div class="empty-state" id="emptyState">
+          <h2>指着屏幕给 AI 讲需求</h2>
+          <p>
+            支持 macOS (Intel / Apple Silicon) 与 Windows 的轻量屏幕批注工作台。点击上方 <b>区域截图</b>，或直接按 <span class="kbd">⌘/Ctrl + V</span> 粘贴剪贴板截图、拖入任意图片。<br />
+            用 <b>① 标记</b> 点击要修改的位置，再点麦克风说出需求，一键生成带图文的需求包发给 Antigravity。
+          </p>
+          <div class="empty-actions">
+            <button class="btn primary" id="emptyCaptureBtn">✂️ 立即框选截图</button>
+            <button class="btn" id="emptyImportBtn">📂 选择本地图片</button>
+          </div>
+        </div>
+        <canvas id="annotatorCanvas"></canvas>
+      </div>
+
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <span>标记与语音讲解</span>
+          <span id="envBadge" style="font-size:11px; color:var(--muted); font-weight:400;">检测中…</span>
+        </div>
+
+        <div class="sidebar-body">
+          <div id="micMeterBox" style="display:none; background:#111622; border:1px solid #2a354d; border-radius:10px; padding:8px 10px; font-size:11px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span id="micMeterLabel" style="color:#93c5fd; font-weight:600;">🎙️ 录音中…</span>
+              <span id="micMeterTime" style="color:#fca5a5;">0.0s</span>
+            </div>
+            <div style="height:6px; background:#1f2937; border-radius:4px; overflow:hidden;">
+              <div id="micMeterBar" style="height:100%; width:4%; background:linear-gradient(90deg, #10b981, #f59e0b, #ef4444); transition:width 0.06s linear;"></div>
+            </div>
+          </div>
+
+          <div class="card" id="summaryCard">
+            <div class="card-head">
+              <span>整体说明</span>
+              <button class="btn" id="btnSummaryMic" title="语音输入整体说明">🎙️ 语音</button>
+            </div>
+            <textarea id="summaryInput" placeholder="可选：用一两句话描述这张图整体想修改什么，也可以点右上角「语音」直接说…"></textarea>
+            <audio id="summaryAudioPreview" controls style="display:none; width:100%; height:28px;"></audio>
+          </div>
+
+          <div id="markersList"></div>
+
+          <div id="markersEmpty" style="font-size:12px; color:var(--muted); line-height:1.6; padding:6px 2px;">
+            选择顶部 <b>① 标记</b> 工具点击图片，会自动在这里生成对应编号卡片，你可以打字或按麦克风口述这一处的修改需求。
+          </div>
+        </div>
+
+        <div class="sidebar-footer">
+          快捷键：<span class="kbd">R</span>矩形 <span class="kbd">O</span>圆形 <span class="kbd">A</span>箭头 <span class="kbd">P</span>画笔 <span class="kbd">M</span>标记 <span class="kbd">T</span>文字 <span class="kbd">⌘Z</span>撤销
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- 语音设置弹窗 -->
+  <div class="modal-backdrop" id="voiceModal">
+    <div class="modal">
+      <h3>语音转写设置</h3>
+      <p id="whisperStatusText">正在检测本机转写环境…</p>
+      <div class="field">
+        <label>转写方式</label>
+        <select id="voiceProvider">
+          <option value="sensevoice">SenseVoice-Small（推荐 · 0.3秒极速纯离线，中英专精）</option>
+          <option value="faster_whisper">本机 faster-whisper（离线备选）</option>
+          <option value="macos_speech">macOS 原生语音识别（需系统听写正常）</option>
+          <option value="local_whisper">本机 Whisper / whisper-cli（离线）</option>
+          <option value="openai_api">OpenAI 兼容 Whisper API</option>
+          <option value="webspeech">浏览器实时语音识别（Web Speech，部分网络/Safari 不可用）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>麦克风设备（自动避开 Omi / BlackHole 等虚拟声卡）</label>
+        <select id="micDeviceSelect">
+          <option value="">自动选择物理麦克风</option>
+        </select>
+      </div>
+      <div id="apiFields" style="display:none; flex-direction:column; gap:10px;">
+        <div class="field">
+          <label>Base URL</label>
+          <input type="text" id="apiBaseUrl" placeholder="https://api.openai.com/v1" />
+        </div>
+        <div class="field">
+          <label>Model</label>
+          <input type="text" id="apiModel" placeholder="whisper-1" />
+        </div>
+        <div class="field">
+          <label>API Key（仅保存在本机 ~/.gemini/screen-annotator/config.json）</label>
+          <input type="password" id="apiKeyInput" placeholder="留空表示不修改已保存的 Key" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="btnCloseVoiceModal">取消</button>
+        <button class="btn primary" id="btnSaveVoiceConfig">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 保存成功弹窗 -->
+  <div class="modal-backdrop" id="savedModal">
+    <div class="modal">
+      <h3>✅ 需求包已生成</h3>
+      <p id="savedPathText"></p>
+      <div class="field">
+        <label>发给 Antigravity 的提示词</label>
+        <textarea id="savedPromptText" rows="5" readonly></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="btnOpenSavedFolder">打开目录</button>
+        <button class="btn primary" id="btnCopyPrompt">复制提示词</button>
+        <button class="btn" id="btnCloseSavedModal">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      tool: "arrow",
+      color: "#ef4444",
+      strokeSize: 4,
+      img: null,
+      originalDataUrl: "",
+      items: [], // { type: 'rect'|'circle'|'arrow'|'pen'|'text'|'marker', ... }
+      drawing: false,
+      startX: 0,
+      startY: 0,
+      currentItem: null,
+      selectedMarkerNumber: null,
+      voiceProvider: localStorage.getItem("sa_voice_provider_v4") || "sensevoice",
+      micDeviceId: localStorage.getItem("sa_mic_device_id") || "",
+      micDeviceLabel: "",
+      activeRec: null,
+      activeRecTarget: null, // 'summary' or marker number
+      activeRecFinishing: false,
+      pcmRecorder: null,
+      lastInboxId: 0,
+      toolsInfo: {},
+    };
+
+    const canvas = document.getElementById("annotatorCanvas");
+    const ctx = canvas.getContext("2d");
+    const emptyState = document.getElementById("emptyState");
+    const canvasStage = document.getElementById("canvasStage");
+    const markersList = document.getElementById("markersList");
+    const markersEmpty = document.getElementById("markersEmpty");
+    const summaryInput = document.getElementById("summaryInput");
+
+    let toastTimer = null;
+    function showToast(msg, duration = 2600) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = "none"; }, duration);
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch("/api/status");
+        const data = await res.json();
+        if (data.ok) {
+          state.toolsInfo = data.tools || {};
+          const arch = state.toolsInfo.arch || "";
+          const badge = document.getElementById("envBadge");
+          const fw = state.toolsInfo.faster_whisper || {};
+          const sv = state.toolsInfo.sensevoice || {};
+          const speechTag = sv.installed
+            ? " · 极速 SenseVoice"
+            : (fw.installed
+              ? ` · 离线 Whisper(${fw.default_model || "small"})`
+              : (state.toolsInfo.macos_speech_available ? " · 原生语音" : ""));
+          const osName = t.os || "";
+          const osLabel = osName === "Windows" ? "Windows" : (arch === "x86_64" ? "Intel Mac" : (arch === "arm64" ? "Apple Silicon" : osName || "Desktop"));
+          badge.textContent = `${osLabel}${speechTag}`;
+          const wsText = document.getElementById("whisperStatusText");
+          const parts = [];
+          if (sv.installed) {
+            parts.push("⚡ 已就绪 SenseVoice-Small (int8) 极速离线模型（中英混说专精，亚秒级出字）。");
+          }
+          if (fw.installed) {
+            parts.push(`✅ 已检测到本机 faster-whisper（已缓存模型：${(fw.cached_models || []).join(", ") || "自动"}），默认纯离线识别，无需联网或 API Key。`);
+          }
+          if (state.toolsInfo.macos_speech_available) {
+            parts.push(state.toolsInfo.macos_speech_ready
+              ? "✅ macOS 原生语音识别组件已就绪。"
+              : "ℹ️ macOS 原生语音识别组件可按需编译。");
+          }
+          if (!state.toolsInfo.ffmpeg) {
+            parts.push("⚠️ 未检测到 ffmpeg，录音转换可能失败。");
+          }
+          if (!parts.length) {
+            parts.push("未检测到本机 Whisper，可配置 OpenAI 兼容 API。");
+          }
+          wsText.textContent = parts.join(" ");
+          if (data.inbox && typeof data.inbox.latest_id === "number" && data.inbox.latest_id > state.lastInboxId) {
+            await pollInbox(true);
+          }
+          if (data.config) {
+            document.getElementById("apiBaseUrl").value = data.config.base_url || "https://api.openai.com/v1";
+            document.getElementById("apiModel").value = data.config.model || "whisper-1";
+          }
+        }
+      } catch (e) {
+        document.getElementById("envBadge").textContent = "离线";
+      }
+    }
+
+    function loadImageFromDataUrl(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          state.img = img;
+          state.originalDataUrl = dataUrl;
+          state.items = [];
+          state.selectedMarkerNumber = null;
+          canvas.width = img.naturalWidth || img.width;
+          canvas.height = img.naturalHeight || img.height;
+          canvas.style.display = "block";
+          emptyState.style.display = "none";
+          redraw();
+          renderMarkers();
+          resolve();
+        };
+        img.onerror = reject;
+        img.src = dataUrl;
+      });
+    }
+
+    async function triggerCapture(mode = "region") {
+      showToast(mode === "region" ? "请拖动框选屏幕区域（按 Esc 取消）…" : "正在全屏截图…", 4000);
+      try {
+        const res = await fetch("/api/capture", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode }),
+        });
+        const data = await res.json();
+        if (data.ok && data.data_url) {
+          await loadImageFromDataUrl(data.data_url);
+          showToast("截图已载入，开始批注吧！");
+        } else if (data.cancelled) {
+          showToast(data.error || "已取消截图", 6000);
+        } else {
+          showToast(data.error || "截图失败", 7000);
+        }
+      } catch (e) {
+        showToast("截图请求失败：" + e.message);
+      }
+    }
+
+    function getCanvasPoint(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: (evt.clientX - rect.left) * scaleX,
+        y: (evt.clientY - rect.top) * scaleY,
+      };
+    }
+
+    function getNextMarkerNumber() {
+      const nums = state.items.filter(i => i.type === "marker").map(i => i.number);
+      return nums.length ? Math.max(...nums) + 1 : 1;
+    }
+
+    function drawArrow(c, x1, y1, x2, y2, color, width) {
+      const headLen = Math.max(14, width * 4);
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      c.save();
+      c.strokeStyle = color;
+      c.fillStyle = color;
+      c.lineWidth = width;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(x1, y1);
+      c.lineTo(x2, y2);
+      c.stroke();
+
+      c.beginPath();
+      c.moveTo(x2, y2);
+      c.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+      c.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+
+    function drawItem(c, item, baseScale) {
+      const lw = (item.strokeSize || 4) * baseScale;
+      c.save();
+      c.strokeStyle = item.color;
+      c.fillStyle = item.color;
+      c.lineWidth = lw;
+      c.lineCap = "round";
+      c.lineJoin = "round";
+
+      if (item.type === "rect") {
+        c.strokeRect(item.x, item.y, item.w, item.h);
+      } else if (item.type === "circle") {
+        const cx = item.x + item.w / 2;
+        const cy = item.y + item.h / 2;
+        c.beginPath();
+        c.ellipse(cx, cy, Math.abs(item.w / 2), Math.abs(item.h / 2), 0, 0, Math.PI * 2);
+        c.stroke();
+      } else if (item.type === "arrow") {
+        drawArrow(c, item.x, item.y, item.x2, item.y2, item.color, lw);
+      } else if (item.type === "pen") {
+        if (item.points && item.points.length > 1) {
+          c.beginPath();
+          c.moveTo(item.points[0].x, item.points[0].y);
+          for (let i = 1; i < item.points.length; i++) {
+            c.lineTo(item.points[i].x, item.points[i].y);
+          }
+          c.stroke();
+        }
+      } else if (item.type === "text") {
+        const fs = Math.max(18, Math.round((item.strokeSize || 4) * 6 * baseScale));
+        c.font = `700 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
+        c.lineWidth = Math.max(3, fs / 7);
+        c.strokeStyle = "rgba(0,0,0,0.75)";
+        c.strokeText(item.text, item.x, item.y);
+        c.fillStyle = item.color;
+        c.fillText(item.text, item.x, item.y);
+      } else if (item.type === "marker") {
+        const r = Math.max(16, 17 * baseScale);
+        c.beginPath();
+        c.arc(item.x, item.y, r, 0, Math.PI * 2);
+        c.fillStyle = item.color;
+        c.fill();
+        c.lineWidth = Math.max(2, 2.5 * baseScale);
+        c.strokeStyle = "#ffffff";
+        c.stroke();
+
+        c.fillStyle = "#ffffff";
+        c.font = `700 ${Math.round(r * 1.15)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText(String(item.number), item.x, item.y + 1);
+      }
+      c.restore();
+    }
+
+    function redraw() {
+      if (!state.img) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(state.img, 0, 0, canvas.width, canvas.height);
+      const baseScale = Math.max(1, Math.min(2.2, canvas.width / 1000));
+      for (const item of state.items) drawItem(ctx, item, baseScale);
+      if (state.currentItem) drawItem(ctx, state.currentItem, baseScale);
+    }
+
+    function renderMarkers() {
+      const markers = state.items.filter(i => i.type === "marker");
+      markersEmpty.style.display = markers.length ? "none" : "block";
+      markersList.innerHTML = "";
+      for (const m of markers) {
+        const card = document.createElement("div");
+        card.className = "card" + (state.selectedMarkerNumber === m.number ? " active" : "");
+        card.onclick = () => { state.selectedMarkerNumber = m.number; renderMarkers(); };
+
+        const head = document.createElement("div");
+        head.className = "card-head";
+        head.innerHTML = `<span style="display:flex;align-items:center;gap:6px;"><span class="badge" style="background:${m.color}">${m.number}</span>标记 #${m.number}</span>`;
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "btn";
+        delBtn.textContent = "删除";
+        delBtn.style.padding = "3px 7px";
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          state.items = state.items.filter(x => x !== m);
+          redraw();
+          renderMarkers();
+        };
+        head.appendChild(delBtn);
+
+        const ta = document.createElement("textarea");
+        ta.placeholder = `描述标记 #${m.number} 的问题或修改要求…`;
+        ta.value = m.note || "";
+        ta.oninput = (e) => { m.note = e.target.value; };
+        ta.onclick = (e) => e.stopPropagation();
+
+        const actions = document.createElement("div");
+        actions.className = "card-actions";
+        const micBtn = document.createElement("button");
+        const isRec = state.activeRecTarget === m.number;
+        micBtn.className = "btn" + (isRec ? " recording" : "");
+        micBtn.textContent = isRec ? (state.activeRecFinishing ? "⏳ 收尾中…" : "⏹ 停止语音") : "🎙️ 语音输入";
+        micBtn.disabled = isRec && state.activeRecFinishing;
+        micBtn.onclick = (e) => {
+          e.stopPropagation();
+          toggleVoiceInput(m.number, (text) => {
+            m.note = (m.note ? m.note + " " : "") + text;
+            renderMarkers();
+          }, (audioDataUrl) => {
+            m.audio_data_url = audioDataUrl;
+            renderMarkers();
+          });
+        };
+        actions.appendChild(micBtn);
+        if (m.audio_data_url) {
+          const audioEl = document.createElement("audio");
+          audioEl.controls = true;
+          audioEl.src = m.audio_data_url;
+          audioEl.style.width = "100%";
+          audioEl.style.height = "28px";
+          audioEl.style.marginTop = "4px";
+          audioEl.onclick = (e) => e.stopPropagation();
+          actions.appendChild(audioEl);
+        }
+
+        card.appendChild(head);
+        card.appendChild(ta);
+        card.appendChild(actions);
+        markersList.appendChild(card);
+      }
+    }
+
+    // Canvas 鼠标事件
+    canvas.addEventListener("mousedown", (e) => {
+      if (!state.img) return;
+      const pt = getCanvasPoint(e);
+      if (state.tool === "marker") {
+        const num = getNextMarkerNumber();
+        state.items.push({
+          type: "marker",
+          number: num,
+          x: pt.x,
+          y: pt.y,
+          color: state.color,
+          note: "",
+        });
+        state.selectedMarkerNumber = num;
+        redraw();
+        renderMarkers();
+        showToast(`已添加标记 #${num}，可在右侧输入或语音讲解`);
+        return;
+      }
+      if (state.tool === "text") {
+        const txt = window.prompt("请输入要标注的文字：");
+        if (txt && txt.trim()) {
+          state.items.push({
+            type: "text",
+            x: pt.x,
+            y: pt.y,
+            text: txt.trim(),
+            color: state.color,
+            strokeSize: state.strokeSize,
+          });
+          redraw();
+        }
+        return;
+      }
+      state.drawing = true;
+      state.startX = pt.x;
+      state.startY = pt.y;
+      if (state.tool === "pen") {
+        state.currentItem = { type: "pen", color: state.color, strokeSize: state.strokeSize, points: [pt] };
+      } else if (state.tool === "arrow") {
+        state.currentItem = { type: "arrow", color: state.color, strokeSize: state.strokeSize, x: pt.x, y: pt.y, x2: pt.x, y2: pt.y };
+      } else {
+        state.currentItem = { type: state.tool, color: state.color, strokeSize: state.strokeSize, x: pt.x, y: pt.y, w: 0, h: 0 };
+      }
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!state.drawing || !state.currentItem) return;
+      const pt = getCanvasPoint(e);
+      if (state.currentItem.type === "pen") {
+        state.currentItem.points.push(pt);
+      } else if (state.currentItem.type === "arrow") {
+        state.currentItem.x2 = pt.x;
+        state.currentItem.y2 = pt.y;
+      } else {
+        state.currentItem.w = pt.x - state.startX;
+        state.currentItem.h = pt.y - state.startY;
+      }
+      redraw();
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!state.drawing) return;
+      state.drawing = false;
+      if (state.currentItem) {
+        state.items.push(state.currentItem);
+        state.currentItem = null;
+        redraw();
+      }
+    });
+
+    // ================= PCM WAV 录音引擎（零 MediaRecorder 吞尾字） =================
+    function downsampleAndEncodeWav(chunks, inputRate, targetRate = 16000, trailingSilenceSec = 0.4) {
+      let totalLen = 0;
+      for (const c of chunks) totalLen += c.length;
+      const merged = new Float32Array(totalLen);
+      let offset = 0;
+      for (const c of chunks) {
+        merged.set(c, offset);
+        offset += c.length;
+      }
+
+      // 线性插值重采样至 16kHz
+      const ratio = inputRate / targetRate;
+      const resampledLen = Math.max(1, Math.round(merged.length / ratio));
+      const padSamples = Math.round(targetRate * trailingSilenceSec);
+      const outLen = resampledLen + padSamples;
+      const pcm = new Int16Array(outLen);
+      for (let i = 0; i < resampledLen; i++) {
+        const srcIdx = i * ratio;
+        const idx0 = Math.floor(srcIdx);
+        const idx1 = Math.min(idx0 + 1, merged.length - 1);
+        const frac = srcIdx - idx0;
+        const sample = merged[idx0] + (merged[idx1] - merged[idx0]) * frac;
+        const clamped = Math.max(-1, Math.min(1, sample));
+        pcm[i] = clamped < 0 ? Math.round(clamped * 0x8000) : Math.round(clamped * 0x7fff);
+      }
+      // 末尾 padSamples 保持为 0（400ms 静音尾垫，防止 Whisper 吞掉最后几个字）
+
+      const dataBytes = pcm.length * 2;
+      const buf = new ArrayBuffer(44 + dataBytes);
+      const view = new DataView(buf);
+      function writeStr(off, s) {
+        for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+      }
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + dataBytes, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, 1, true); // mono
+      view.setUint32(24, targetRate, true);
+      view.setUint32(28, targetRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, dataBytes, true);
+      new Int16Array(buf, 44).set(pcm);
+      return new Blob([buf], { type: "audio/wav" });
+    }
+
+    function hideMicMeter() {
+      const box = document.getElementById("micMeterBox");
+      if (box) box.style.display = "none";
+    }
+
+    function updateSummaryMicBtn() {
+      const btn = document.getElementById("btnSummaryMic");
+      const isRec = state.activeRecTarget === "summary";
+      btn.className = "btn" + (isRec ? " recording" : "");
+      btn.textContent = isRec ? (state.activeRecFinishing ? "⏳ 收尾中…" : "⏹ 停止") : "🎙️ 语音";
+      btn.disabled = isRec && state.activeRecFinishing;
+    }
+
+    async function stopActiveVoice(gracefulTailMs = 650) {
+      if (state.activeRec) {
+        try { state.activeRec.stop(); } catch (_) {}
+        state.activeRec = null;
+      }
+      if (state.pcmRecorder) {
+        const rec = state.pcmRecorder;
+        if (rec.stopping) return;
+        rec.stopping = true;
+        if (gracefulTailMs > 0) {
+          state.activeRecFinishing = true;
+          updateSummaryMicBtn();
+          renderMarkers();
+          const lbl = document.getElementById("micMeterLabel");
+          if (lbl) lbl.textContent = "⏳ 正在捕获尾音…";
+          await new Promise(r => setTimeout(r, gracefulTailMs));
+        }
+        state.pcmRecorder = null;
+        state.activeRecFinishing = false;
+        state.activeRecTarget = null;
+        clearInterval(rec.timerId);
+        hideMicMeter();
+        updateSummaryMicBtn();
+        renderMarkers();
+
+        try { rec.processor.disconnect(); } catch (_) {}
+        try { rec.source.disconnect(); } catch (_) {}
+        try { rec.zeroGain.disconnect(); } catch (_) {}
+        try { rec.stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+        const sampleRate = rec.audioCtx.sampleRate || 44100;
+        try { await rec.audioCtx.close(); } catch (_) {}
+
+        if (rec.onFinished) {
+          const wavBlob = downsampleAndEncodeWav(rec.chunks, sampleRate, 16000, 0.4);
+          rec.onFinished(wavBlob);
+        }
+        return;
+      }
+      state.activeRecFinishing = false;
+      state.activeRecTarget = null;
+      hideMicMeter();
+      updateSummaryMicBtn();
+      renderMarkers();
+    }
+
+    async function openBestMicStream() {
+      const buildConstraint = (deviceId) => (
+        deviceId
+          ? { deviceId: { exact: deviceId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          : { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      );
+      let chosenId = await resolvePhysicalMicId();
+      let stream = await navigator.mediaDevices.getUserMedia({ audio: buildConstraint(chosenId) });
+      let track = stream.getAudioTracks()[0];
+      let label = track ? track.label : "";
+
+      // 如果用户没手动指定设备，且刚拿到权限后发现选到了虚拟声卡，立刻自动切换到本机物理麦克风
+      if (!state.micDeviceId && VIRTUAL_MIC_RE.test(label)) {
+        const betterId = await resolvePhysicalMicId();
+        if (betterId && betterId !== (track?.getSettings?.().deviceId || "")) {
+          stream.getTracks().forEach(t => t.stop());
+          stream = await navigator.mediaDevices.getUserMedia({ audio: buildConstraint(betterId) });
+          track = stream.getAudioTracks()[0];
+          label = track ? track.label : "";
+        }
+      }
+      refreshMicDevices();
+      return { stream, label };
+    }
+
+    async function toggleVoiceInput(target, onText, onAudio) {
+      if (state.activeRecTarget === target) {
+        await stopActiveVoice(650);
+        return;
+      }
+      await stopActiveVoice(0);
+
+      if (state.voiceProvider === "webspeech") {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          showToast("当前浏览器不支持 Web Speech 实时识别，请在右上角「语音设置」切换为 faster-whisper。");
+          return;
+        }
+        const rec = new SR();
+        rec.lang = "zh-CN";
+        rec.continuous = true;
+        rec.interimResults = false;
+        rec.onresult = (ev) => {
+          let finalTxt = "";
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            if (ev.results[i].isFinal) finalTxt += ev.results[i][0].transcript;
+          }
+          if (finalTxt.trim()) onText(finalTxt.trim());
+        };
+        rec.onerror = (ev) => {
+          showToast("语音识别提示：" + ev.error);
+          stopActiveVoice(0);
+        };
+        rec.onend = () => {
+          if (state.activeRecTarget === target) {
+            state.activeRecTarget = null;
+            state.activeRec = null;
+            updateSummaryMicBtn();
+            renderMarkers();
+          }
+        };
+        state.activeRec = rec;
+        state.activeRecTarget = target;
+        updateSummaryMicBtn();
+        renderMarkers();
+        try {
+          rec.start();
+          showToast("开始语音识别，说完后再次点击按钮停止…");
+        } catch (e) {
+          showToast("无法启动麦克风：" + e.message);
+          stopActiveVoice(0);
+        }
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("当前环境不支持麦克风录音");
+        return;
+      }
+      try {
+        const { stream, label } = await openBestMicStream();
+        state.micDeviceLabel = label;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+        const source = audioCtx.createMediaStreamSource(stream);
+        const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+        const zeroGain = audioCtx.createGain();
+        zeroGain.gain.value = 0;
+
+        const chunks = [];
+        const startedAt = Date.now();
+        const meterBox = document.getElementById("micMeterBox");
+        const meterBar = document.getElementById("micMeterBar");
+        const meterLabel = document.getElementById("micMeterLabel");
+        const meterTime = document.getElementById("micMeterTime");
+        meterBox.style.display = "block";
+        meterLabel.textContent = `🎙️ ${label || "默认麦克风"}`;
+        meterTime.textContent = "0.0s";
+
+        processor.onaudioprocess = (ev) => {
+          const input = ev.inputBuffer.getChannelData(0);
+          chunks.push(new Float32Array(input));
+          let peak = 0;
+          for (let i = 0; i < input.length; i++) {
+            const v = Math.abs(input[i]);
+            if (v > peak) peak = v;
+          }
+          const pct = Math.min(100, Math.max(3, Math.round(peak * 220)));
+          meterBar.style.width = pct + "%";
+        };
+
+        source.connect(processor);
+        processor.connect(zeroGain);
+        zeroGain.connect(audioCtx.destination);
+
+        const timerId = setInterval(() => {
+          meterTime.textContent = ((Date.now() - startedAt) / 1000).toFixed(1) + "s";
+        }, 100);
+
+        state.activeRecTarget = target;
+        state.activeRecFinishing = false;
+        state.pcmRecorder = {
+          stream,
+          audioCtx,
+          source,
+          processor,
+          zeroGain,
+          chunks,
+          timerId,
+          stopping: false,
+          onFinished: (wavBlob) => {
+            const reader = new FileReader();
+            reader.onloadend = async () => {
+              const dataUrl = reader.result;
+              if (onAudio) onAudio(dataUrl);
+              showToast("正在离线转写音频…", 8000);
+              try {
+                const res = await fetch("/api/transcribe", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    provider: state.voiceProvider,
+                    audio_data_url: dataUrl,
+                    language: "zh",
+                  }),
+                });
+                const data = await res.json();
+                if (data.ok && data.text) {
+                  onText(data.text);
+                  showToast(`转写完成（${data.stats || data.engine || "OK"}）`);
+                } else {
+                  showToast(data.error || "转写失败，可点击试听条检查录音", 7000);
+                }
+              } catch (e) {
+                showToast("转写请求失败：" + e.message, 5000);
+              }
+            };
+            reader.readAsDataURL(wavBlob);
+          },
+        };
+        updateSummaryMicBtn();
+        renderMarkers();
+        showToast(`正在录音（${label || "默认麦克风"}），说话时右侧音量条会跳动，说完点停止即可`, 3500);
+      } catch (e) {
+        showToast("无法打开麦克风：" + e.message, 5000);
+        stopActiveVoice(0);
+      }
+    }
+
+    // 保存需求包
+    async function saveAll() {
+      if (!state.img) {
+        showToast("请先截图或导入一张图片");
+        return;
+      }
+      const annotatedDataUrl = canvas.toDataURL("image/png");
+      const markers = state.items
+        .filter(i => i.type === "marker")
+        .map(m => ({
+          number: m.number,
+          x: Math.round(m.x),
+          y: Math.round(m.y),
+          color: m.color,
+          note: m.note || "",
+          audio_data_url: m.audio_data_url || "",
+        }));
+
+      try {
+        const res = await fetch("/api/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            original_data_url: state.originalDataUrl,
+            annotated_data_url: annotatedDataUrl,
+            summary: summaryInput.value || "",
+            markers,
+          }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          document.getElementById("savedPathText").textContent = `已保存到：${data.session_dir}（同时已同步到 latest 目录）`;
+          document.getElementById("savedPromptText").value = data.prompt;
+          document.getElementById("savedModal").style.display = "flex";
+        } else {
+          showToast(data.error || "保存失败");
+        }
+      } catch (e) {
+        showToast("保存失败：" + e.message);
+      }
+    }
+
+    // 工具栏绑定
+    function selectTool(t) {
+      state.tool = t;
+      document.querySelectorAll("[data-tool]").forEach(b => {
+        b.classList.toggle("active", b.dataset.tool === t);
+      });
+    }
+    document.querySelectorAll("[data-tool]").forEach(btn => {
+      btn.addEventListener("click", () => selectTool(btn.dataset.tool));
+    });
+    document.querySelectorAll("#colorPalette .swatch").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.color = btn.dataset.color;
+        document.querySelectorAll("#colorPalette .swatch").forEach(s => s.classList.toggle("active", s === btn));
+      });
+    });
+    document.getElementById("strokeSize").addEventListener("change", (e) => {
+      state.strokeSize = Number(e.target.value) || 4;
+    });
+    document.getElementById("btnUndo").addEventListener("click", () => {
+      if (!state.items.length) return;
+      state.items.pop();
+      redraw();
+      renderMarkers();
+    });
+    document.getElementById("btnClear").addEventListener("click", () => {
+      if (!state.items.length) return;
+      if (confirm("确定清空当前所有批注和标记吗？")) {
+        state.items = [];
+        redraw();
+        renderMarkers();
+      }
+    });
+    document.getElementById("btnCaptureRegion").addEventListener("click", () => triggerCapture("region"));
+    document.getElementById("emptyCaptureBtn").addEventListener("click", () => triggerCapture("region"));
+    document.getElementById("btnCaptureFull").addEventListener("click", () => triggerCapture("full"));
+    document.getElementById("emptyImportBtn").addEventListener("click", () => document.getElementById("fileInput").click());
+    document.getElementById("btnSave").addEventListener("click", saveAll);
+    document.getElementById("btnApplyToHud").addEventListener("click", async () => {
+      if (!state.img) {
+        showToast("请先截一张图或导入图片再圈画");
+        return;
+      }
+      const annotatedDataUrl = canvas.toDataURL("image/png");
+      try {
+        const res = await fetch("/api/inbox/replace", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data_url: annotatedDataUrl }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showToast("已回传给小浮窗！");
+          if (window.webkit?.messageHandlers?.annotator) {
+            window.webkit.messageHandlers.annotator.postMessage({ action: "applied" });
+          }
+        } else {
+          showToast(data.error || "回传失败");
+        }
+      } catch (e) {
+        showToast("回传失败：" + e.message);
+      }
+    });
+
+    document.getElementById("btnSummaryMic").addEventListener("click", () => {
+      toggleVoiceInput("summary", (text) => {
+        summaryInput.value = (summaryInput.value ? summaryInput.value + " " : "") + text;
+      }, (audioDataUrl) => {
+        const player = document.getElementById("summaryAudioPreview");
+        player.src = audioDataUrl;
+        player.style.display = "block";
+      });
+    });
+
+    document.getElementById("fileInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => loadImageFromDataUrl(reader.result);
+      reader.readAsDataURL(file);
+    });
+
+    // 剪贴板粘贴 & 拖拽导入
+    window.addEventListener("paste", (e) => {
+      const items = e.clipboardData?.items || [];
+      for (const it of items) {
+        if (it.type.startsWith("image/")) {
+          const blob = it.getAsFile();
+          const reader = new FileReader();
+          reader.onload = () => {
+            loadImageFromDataUrl(reader.result);
+            showToast("已从剪贴板导入截图");
+          };
+          reader.readAsDataURL(blob);
+          e.preventDefault();
+          break;
+        }
+      }
+    });
+    canvasStage.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      canvasStage.classList.add("dragover");
+    });
+    canvasStage.addEventListener("dragleave", () => canvasStage.classList.remove("dragover"));
+    canvasStage.addEventListener("drop", (e) => {
+      e.preventDefault();
+      canvasStage.classList.remove("dragover");
+      const file = e.dataTransfer?.files?.[0];
+      if (file && file.type.startsWith("image/")) {
+        const reader = new FileReader();
+        reader.onload = () => loadImageFromDataUrl(reader.result);
+        reader.readAsDataURL(file);
+      }
+    });
+
+    // 快捷键
+    window.addEventListener("keydown", (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+      const k = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && k === "z") {
+        e.preventDefault();
+        state.items.pop();
+        redraw();
+        renderMarkers();
+        return;
+      }
+      const map = { r: "rect", o: "circle", a: "arrow", p: "pen", m: "marker", t: "text" };
+      if (map[k]) selectTool(map[k]);
+    });
+
+    // 语音设置弹窗
+    const voiceModal = document.getElementById("voiceModal");
+    const voiceProviderSelect = document.getElementById("voiceProvider");
+    const apiFields = document.getElementById("apiFields");
+    voiceProviderSelect.value = state.voiceProvider;
+    apiFields.style.display = state.voiceProvider === "openai_api" ? "flex" : "none";
+    voiceProviderSelect.addEventListener("change", () => {
+      apiFields.style.display = voiceProviderSelect.value === "openai_api" ? "flex" : "none";
+    });
+    const micDeviceSelect = document.getElementById("micDeviceSelect");
+    const VIRTUAL_MIC_RE = /omi|blackhole|aggregate|virtual|soundflower|loopback|内录/i;
+    const BUILTIN_MIC_RE = /macbook|built-in|internal/i;
+    const PHYSICAL_MIC_RE = /麦克风|microphone/i;
+
+    async function refreshMicDevices() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const inputs = devices.filter(d => d.kind === "audioinput");
+        micDeviceSelect.innerHTML = `<option value="">自动选择 MacBook 内置麦克风</option>`;
+        for (const d of inputs) {
+          const opt = document.createElement("option");
+          opt.value = d.deviceId;
+          opt.textContent = d.label || `麦克风 ${micDeviceSelect.options.length}`;
+          micDeviceSelect.appendChild(opt);
+        }
+        if (state.micDeviceId) {
+          micDeviceSelect.value = state.micDeviceId;
+        }
+        return inputs;
+      } catch {
+        return [];
+      }
+    }
+
+    async function resolvePhysicalMicId() {
+      if (state.micDeviceId) return state.micDeviceId;
+      let inputs = await refreshMicDevices();
+      const hasLabels = inputs.some(d => d.label);
+      if (hasLabels) {
+        const preferred =
+          inputs.find(d => BUILTIN_MIC_RE.test(d.label) && !VIRTUAL_MIC_RE.test(d.label))
+          || inputs.find(d => PHYSICAL_MIC_RE.test(d.label) && !VIRTUAL_MIC_RE.test(d.label) && !/iphone|“|”/i.test(d.label))
+          || inputs.find(d => !VIRTUAL_MIC_RE.test(d.label));
+        if (preferred && preferred.deviceId) return preferred.deviceId;
+      }
+      return "";
+    }
+
+    document.getElementById("btnVoiceSettings").addEventListener("click", () => {
+      refreshMicDevices();
+      voiceModal.style.display = "flex";
+    });
+    document.getElementById("btnCloseVoiceModal").addEventListener("click", () => {
+      voiceModal.style.display = "none";
+    });
+    document.getElementById("btnSaveVoiceConfig").addEventListener("click", async () => {
+      state.voiceProvider = voiceProviderSelect.value;
+      state.micDeviceId = micDeviceSelect.value || "";
+      localStorage.setItem("sa_voice_provider_v4", state.voiceProvider);
+      localStorage.setItem("sa_mic_device_id", state.micDeviceId);
+      if (state.voiceProvider === "openai_api") {
+        await fetch("/api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            base_url: document.getElementById("apiBaseUrl").value,
+            model: document.getElementById("apiModel").value,
+            api_key: document.getElementById("apiKeyInput").value,
+          }),
+        });
+      }
+      voiceModal.style.display = "none";
+      showToast("语音设置已保存");
+    });
+
+    // 保存成功弹窗
+    const savedModal = document.getElementById("savedModal");
+    document.getElementById("btnCloseSavedModal").addEventListener("click", () => { savedModal.style.display = "none"; });
+    document.getElementById("btnCopyPrompt").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById("savedPromptText").value);
+        showToast("已复制提示词，直接粘贴到 Antigravity 对话框即可！");
+      } catch {
+        document.getElementById("savedPromptText").select();
+        document.execCommand("copy");
+        showToast("已复制提示词");
+      }
+    });
+    document.getElementById("btnOpenSavedFolder").addEventListener("click", async () => {
+      await fetch("/api/open-folder", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    });
+
+    async function pollInbox(forceLoadLatest = false) {
+      try {
+        const res = await fetch(`/api/inbox?after=${state.lastInboxId}`);
+        const data = await res.json();
+        if (!data.ok) return;
+        const sel = document.getElementById("inboxHistorySelect");
+        if (data.history && data.history.length > 0) {
+          sel.style.display = "inline-block";
+          const currentVal = sel.value;
+          sel.innerHTML = "";
+          for (const h of [...data.history].reverse()) {
+            const opt = document.createElement("option");
+            opt.value = String(h.id);
+            opt.textContent = `截图 #${h.id} (${h.created_at})`;
+            sel.appendChild(opt);
+          }
+          if (currentVal && !forceLoadLatest && !(data.new_items && data.new_items.length)) {
+            sel.value = currentVal;
+          }
+        }
+        if (data.new_items && data.new_items.length > 0) {
+          const newest = data.new_items[data.new_items.length - 1];
+          state.lastInboxId = data.latest_id || newest.id;
+          sel.value = String(newest.id);
+          if (newest.source === "floating_hud" || forceLoadLatest) {
+            await loadImageFromDataUrl(newest.data_url);
+            showToast(`已收到全局悬浮窗新截图 #${newest.id}，可以直接圈画和语音讲解！`, 3500);
+          }
+        } else if (typeof data.latest_id === "number" && data.latest_id > state.lastInboxId) {
+          state.lastInboxId = data.latest_id;
+        }
+      } catch (_) {}
+    }
+
+    document.getElementById("btnOpenHud").addEventListener("click", async () => {
+      try {
+        const res = await fetch("/api/open-hud", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        const data = await res.json();
+        showToast(data.message || (data.ok ? "已唤起全局悬浮窗" : "唤起失败"), 3500);
+      } catch (e) {
+        showToast("唤起悬浮窗失败：" + e.message);
+      }
+    });
+
+    document.getElementById("inboxHistorySelect").addEventListener("change", async (e) => {
+      const id = e.target.value;
+      if (!id) return;
+      try {
+        const res = await fetch(`/api/inbox?id=${encodeURIComponent(id)}`);
+        const data = await res.json();
+        if (data.ok && data.item && data.item.data_url) {
+          await loadImageFromDataUrl(data.item.data_url);
+          showToast(`已切换到截图 #${id}`);
+        }
+      } catch (_) {}
+    });
+
+    fetchStatus();
+    setInterval(() => pollInbox(false), 900);
+  </script>
+</body>
+</html>

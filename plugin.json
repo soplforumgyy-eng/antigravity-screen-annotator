@@ -1,0 +1,21 @@
+{
+  "name": "screen-annotator",
+  "displayName": "屏幕批注助手",
+  "version": "1.0.0",
+  "description": "跨平台（macOS Intel/Apple Silicon & Windows 10/11）轻量桌面悬浮窗屏幕批注与离线语音讲解插件：支持全屏透明画笔/箭头、截后秒开录音、SenseVoice 本地极速转写与 Antigravity 直连气泡回复。",
+  "author": {
+    "name": "soplforumgyy-eng",
+    "url": "https://github.com/soplforumgyy-eng"
+  },
+  "homepage": "https://github.com/soplforumgyy-eng/antigravity-screen-annotator",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/soplforumgyy-eng/antigravity-screen-annotator"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "启动屏幕批注小浮窗，我要截图和语音提需求",
+    "打开屏幕画笔悬浮窗，帮我看看当前页面排版",
+    "帮我读取刚才保存的屏幕批注需求包"
+  ]
+}

@@ -1,0 +1,76 @@
+name: Cross-Platform CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  macos-check:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check Python syntax & plugin manifest
+        run: |
+          python3 -c '
+          import ast, json, pathlib
+          json.loads(pathlib.Path("plugin.json").read_text("utf-8"))
+          for f in ["app/server.py", "app/windows/floating_hud_win.py", "scripts/download_model.py"]:
+              ast.parse(pathlib.Path(f).read_text("utf-8"))
+          print("Python AST & plugin.json OK")
+          '
+      - name: Check embedded JavaScript syntax
+        run: |
+          python3 -c '
+          import pathlib, re
+          for html in ["app/hud.html", "app/index.html"]:
+              txt = pathlib.Path(html).read_text("utf-8")
+              m = re.search(r"<script>(.*)</script>", txt, re.S)
+              assert m, f"No script tag in {html}"
+              pathlib.Path("/tmp/check_" + pathlib.Path(html).stem + ".js").write_text(m.group(1), "utf-8")
+          '
+          node --check /tmp/check_hud.js
+          node --check /tmp/check_index.js
+      - name: Compile macOS native Swift HUD
+        run: |
+          swiftc -O -framework Cocoa -framework WebKit app/macos/floating_hud.swift -o /tmp/floating_hud
+          ls -lh /tmp/floating_hud
+
+  windows-check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install core and Windows dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-windows.txt
+      - name: Validate Windows HUD module & rendering pipeline
+        run: |
+          python -c "
+          import ast, pathlib
+          for f in ['app/server.py', 'app/windows/floating_hud_win.py', 'scripts/download_model.py']:
+              ast.parse(pathlib.Path(f).read_text('utf-8'))
+          import sys
+          sys.path.insert(0, 'app/windows')
+          import floating_hud_win as wh
+          from PIL import Image
+          box = wh.compute_smart_crop_box([{'tool': 'arrow', 'start': (300, 300), 'end': (420, 360)}], 1920, 1080)
+          assert box[2] - box[0] >= 460 and box[3] - box[1] >= 320, f'Unexpected box: {box}'
+          img = Image.new('RGB', (1920, 1080), (240, 244, 248))
+          png = wh.render_strokes_on_image(img, [
+              {'tool': 'arrow', 'color': '#f54242', 'lineWidth': 3.8, 'start': (300, 300), 'end': (420, 360)},
+              {'tool': 'badge', 'color': '#3b8cfa', 'lineWidth': 3.8, 'start': (430, 365), 'end': (430, 365), 'badgeNumber': 1},
+          ], box)
+          assert png.startswith(b'\x89PNG') and len(png) > 500
+          print('Windows module, smart crop & 2x AA render OK, PNG bytes:', len(png))
+          "

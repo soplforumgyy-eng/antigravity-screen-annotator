@@ -1,0 +1,6 @@
+# Windows 10/11 原生级轻量悬浮窗、全屏透明画板、区域截屏、无 ffmpeg 录音与系统托盘依赖
+pywebview>=5.1
+mss>=9.0.1
+Pillow>=10.2.0
+sounddevice>=0.4.6
+pystray>=0.19.5
